@@ -90,7 +90,7 @@ def execute(run_date=None, mode=None, dry_run=False):
                "sent": sum(v for k, v in stats.items() if k.startswith("sent")),
                "planned": [list(p) for p in plan] if eff == "dry" else []}
     out = config.path(f"output/summary_{run_date}.json")
-    out.parent.mkdir(exist_ok=True)
+    out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
     msg = (f"Udhaar {run_date} [{eff}]: loans={len(loans)} sent={summary['sent']} failed={len(failures)} "
            f"data_issues={len(issues)} stale_mis={summary['stale_mis_loans']}")

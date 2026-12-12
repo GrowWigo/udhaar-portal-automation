@@ -16,7 +16,12 @@ def env(key, default=""):
 
 def path(p):
     p = Path(p)
-    return p if p.is_absolute() else ROOT / p
+    if p.is_absolute():
+        return p
+    # Vercel/serverless: filesystem read-only, sirf /tmp writable (data persist nahi hota)
+    if os.getenv("VERCEL") and (p.parts[0] == "output" or p.name == "send_log.csv"):
+        return Path("/tmp/udhaar") / p
+    return ROOT / p
 
 
 def load_yaml(name):
