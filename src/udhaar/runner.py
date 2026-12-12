@@ -4,7 +4,7 @@ import time
 from collections import Counter
 from datetime import datetime
 from zoneinfo import ZoneInfo
-from . import config, source, preflight, settings
+from . import config, source, preflight, settings, runs
 from .alerts import send_alert
 from .channels import CHANNELS
 from .cleaner import clean_rows
@@ -54,7 +54,7 @@ def process(loans, run_date, cfg, templates, mode, log, allow_m=(), allow_e=()):
     return stats, failures, plan
 
 
-def execute(run_date=None, mode=None, dry_run=False):
+def _execute(run_date=None, mode=None, dry_run=False):
     """Engine entry. returns (exit_code, summary dict). API aur CLI dono yahi use karte hain."""
     config.load_env()
     settings.apply()
@@ -100,5 +100,15 @@ def execute(run_date=None, mode=None, dry_run=False):
     return (1 if failures else 0), summary
 
 
+def execute(run_date=None, mode=None, dry_run=False, trigger="manual"):
+    """_execute + run history (trigger: manual | scheduled | cli)."""
+    code, summary = _execute(run_date, mode, dry_run)
+    try:
+        runs.record(summary, code, trigger)
+    except Exception as e:            # history fail hone se run nahi tootna chahiye
+        print("[runs] record failed:", e)
+    return code, summary
+
+
 def run(run_date=None, mode=None, dry_run=False):
-    return execute(run_date, mode, dry_run)[0]
+    return execute(run_date, mode, dry_run, trigger="cli")[0]

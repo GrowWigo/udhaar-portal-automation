@@ -71,3 +71,9 @@ Settings kahan save hoti hain (`SETTINGS_BACKEND` env var):
 `python tools/make_release.py` → `dist/udhaar-portal-release.zip` (sirf production code: Vercel/tests/dev files nahi).
 Server par unzip → `cp .env.example .env` (ADMIN_TOKEN set karo) → `docker compose up -d`.
 Integration credentials (AiSensy / PRPSMS / SMTP) dashboard → Settings me daalo: `data/settings.json` me save hoti hain (file permission 600). Har tab me **Send test** button hai.
+
+## Schedule aur manual trigger
+- **Manual:** dashboard → Run Console → *Run now* (selected date, dry-run ya real). Har run history me record hota hai.
+- **Schedule:** dashboard → Settings → **Schedule** (on/off + time, send window ke andar). Server par `scheduler.py` (docker compose me hai) ya cron se `python run.py tick` har 5-15 min par chalao.
+  `tick` khud decide karta hai: time hone par run, restart/late hone par catch-up, preflight block hone par 15 min baad retry (max 4), window khatam tak run na ho to WhatsApp alert.
+- GitHub Actions par bhi `python run.py tick` cron se chala sakte ho (settings ke liye `SETTINGS_BACKEND=appscript` chahiye). Purana fixed daily.yml abhi bhi hai.

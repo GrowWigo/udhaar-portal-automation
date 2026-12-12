@@ -39,6 +39,12 @@ SCHEMA = [
         F("GSHEET_ID", "Google Sheet ID (gsheet source)"),
         F("GSHEET_TAB", "Google Sheet tab (gsheet source)", default="Sheet1"),
     ]},
+    {"id": "schedule", "title": "Schedule", "fields": [
+        F("SCHEDULE_ENABLED", "Daily auto-run", "select", ["on", "off"], default="on",
+          help="off = sirf manual run. Scheduler (scheduler.py / `run.py tick`) isi setting ko padhta hai."),
+        F("SCHEDULE_TIME", "Run time (HH:MM, IST)", default="08:30",
+          help="Send window (General tab) ke andar rakho, jaise 08:30. Late hone par bhi window ke andar chalega."),
+    ]},
     {"id": "whatsapp", "title": "WhatsApp (AiSensy)", "fields": [
         F("AISENSY_API_KEY", "AiSensy API key", secret=True),
         F("AISENSY_USER_NAME", "AiSensy user name", default="Udhaar Portal"),
@@ -168,6 +174,15 @@ def _validate(key, value):
         raise ValueError(f"{key}: number chahiye")
     if key in ("WINDOW_START_HOUR", "WINDOW_END_HOUR") and not 0 <= int(v) <= 24:
         raise ValueError(f"{key}: 0-24")
+    if key == "SCHEDULE_TIME":
+        import re
+        m = re.fullmatch(r"([01]?\d|2[0-3]):([0-5]\d)", v)
+        if not m:
+            raise ValueError("SCHEDULE_TIME: HH:MM format (jaise 08:30)")
+        lo, hi = int(config.env("WINDOW_START_HOUR", "8")), int(config.env("WINDOW_END_HOUR", "19"))
+        if not lo <= int(m.group(1)) < hi:
+            raise ValueError(f"SCHEDULE_TIME send window ({lo}:00-{hi}:00) ke andar hona chahiye")
+        v = f"{int(m.group(1)):02d}:{m.group(2)}"
     if key == "TZ_NAME":
         from zoneinfo import ZoneInfo
         ZoneInfo(v)
@@ -206,3 +221,14 @@ def reset_yaml(name):
     data.pop(YAML_PREFIX + name, None)
     store().save(data)
     apply(force=True)
+
+
+# ---------------- internal state (run history etc.) ----------------
+def get_state(name):
+    return store().load().get("state:" + name, "")
+
+
+def set_state(name, value):
+    data = dict(store().load())
+    data["state:" + name] = value
+    store().save(data)

@@ -5,7 +5,7 @@ from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
-from . import config, runner, service, settings
+from . import config, runner, schedule, service, settings
 
 config.load_env()
 
@@ -73,9 +73,19 @@ class RunReq(BaseModel):
 
 @app.post("/api/run", dependencies=[Depends(auth)])
 def run(req: RunReq):
-    code, summary = runner.execute(run_date=d(req.date), dry_run=req.dry_run)
+    code, summary = runner.execute(run_date=d(req.date), dry_run=req.dry_run, trigger="manual")
     summary["exit_code"] = code
     return summary
+
+
+@app.get("/api/schedule", dependencies=[Depends(auth)])
+def get_schedule():
+    return schedule.status()
+
+
+@app.post("/api/schedule/tick", dependencies=[Depends(auth)])
+def schedule_tick():
+    return {"action": schedule.tick()}
 
 
 @app.get("/api/config/{name}", dependencies=[Depends(auth)])

@@ -56,9 +56,20 @@ const pages = {
       table(["Lead", "Loan", "Message", "Result", "Mobile", "Alt", "Action"], rows, ["lead_id", "loan_no", "message", "whatsapp_result", "mobile", "alt_mobile", "action"]) + `</div>`).join("");
   },
   async run() {
-    return `<div class="card"><h3>Run console</h3><p class="muted">Dry-run kuch nahi bhejta, sirf plan dikhata hai. Live mode me real send hota hai.</p>
-      <div class="bar"><label><input type="checkbox" id="dry" checked> Dry-run</label><button class="btn" id="go">Run for selected date</button></div>
+    const sc = await api("/schedule");
+    const stBadge = {wait: "b-warn", run: "b-warn", done: "b-sent", disabled: "b-SKIP", missed: "b-failed", gave_up: "b-failed", retry_wait: "b-warn"}[sc.state_today] || "";
+    const fmt = t => t ? esc(t.replace("T", " ").slice(0, 16)) : "—";
+    const last = sc.last_run ? `${fmt(sc.last_run.ts)} · ${esc(sc.last_run.trigger)} · <span class="badge b-${sc.last_run.status === "ok" ? "sent" : sc.last_run.status === "dry" ? "SKIP" : "failed"}">${esc(sc.last_run.status)}</span>` : "abhi tak koi run nahi";
+    return `<div class="grid">
+      <div class="card kpi"><div class="l">Schedule</div><div class="v">${sc.enabled ? esc(sc.time) : "OFF"}</div><div class="muted">${esc(sc.timezone)} · mode ${esc(sc.mode)}</div></div>
+      <div class="card kpi"><div class="l">Next scheduled run</div><div class="v" style="font-size:18px">${sc.enabled ? fmt(sc.next_run) : "—"}</div><span class="badge ${stBadge}">aaj: ${esc(sc.state_today)}</span></div>
+      <div class="card kpi"><div class="l">Last run</div><div style="margin-top:8px">${last}</div></div></div>
+      <div class="card"><h3>Manual trigger</h3><p class="muted">Upar ki date (selected date) ke liye abhi run karo. Dry-run kuch nahi bhejta. Dobara run karne par sirf failed/naye messages jaate hain (duplicate guard).
+        Schedule on/off aur time: <a href="#" id="gosched">Settings → Schedule</a>.</p>
+      <div class="bar"><label><input type="checkbox" id="dry" checked> Dry-run</label><button class="btn" id="go">Run now</button></div>
       <pre id="out">Result yahan dikhega…</pre></div>
+      <div class="card" style="margin-top:14px"><h3>Run history</h3>${table(["Time", "Trigger", "For date", "Mode", "Status", "Loans", "Sent", "Failed", "Note"], sc.history,
+        [r => esc(r.ts.replace("T", " ").slice(0, 16)), "trigger", "date", "mode", r => badge(r.status === "ok" ? "sent" : r.status === "dry" ? "SKIP" : "failed") + " " + esc(r.status), "loans", "sent", "failed", "note"])}</div>
       <div class="card" style="margin-top:14px"><h3>MIS upload (CSV)</h3><div class="bar"><input type="file" id="mis" accept=".csv"><button class="btn sec" id="up">Upload</button></div></div>`;
   },
   async settings() { SET = await api("/settings"); return `<div id="warns"></div><div class="tabs" id="stabs"></div><div class="card" id="spanel"></div>`; },
@@ -91,12 +102,13 @@ const hooks = {
     $("#sgo").onclick = go; go();
   },
   run() {
+    $("#gosched").onclick = e => { e.preventDefault(); page = "settings"; stab = "schedule"; load(); };
     $("#go").onclick = async () => {
       const dry = $("#dry").checked;
       if (!dry && !confirm("LIVE run: real messages jayenge (mode ke hisaab se). Continue?")) return;
       $("#go").disabled = true; $("#out").textContent = "Running…";
       try { const j = await api("/run", {method: "POST", body: JSON.stringify({date: $("#date").value, dry_run: dry})});
-        delete j.planned; $("#out").textContent = JSON.stringify(j, null, 2); toast(j.blocked ? "Run BLOCKED – preflight fail" : "Run complete"); }
+        delete j.planned; $("#out").textContent = JSON.stringify(j, null, 2); toast(j.blocked ? "Run BLOCKED – preflight fail" : "Run complete"); setTimeout(load, 1500); }
       catch (e) { $("#out").textContent = e.message; } $("#go").disabled = false;
     };
     $("#up").onclick = async () => {
