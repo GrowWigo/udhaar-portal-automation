@@ -41,3 +41,10 @@ Preflight fail (MIS / columns / templates / keys / 8–19 IST window) → run bl
 3. `MODE=live` + `TEST_ALLOWLIST=<apna number>` se pehle test.
 4. `SOURCE=gsheet` + service account. Send-log ko Sheet/DB me shift karo (Actions me csv persist nahi hota; Docker/server par volume me persist hota hai).
 5. Dashboard internet par expose karna ho to HTTPS reverse proxy ke peeche, strong `ADMIN_TOKEN`.
+
+## Google Sheet setup (MIS + send-log)
+1. Google Cloud me **service account** banao, Sheets API enable karo, JSON key download karo.
+2. MIS wali Sheet ko service account ke email ke saath **Editor** share karo (send-log tab usi Sheet me ban jaata hai).
+3. Env/Secrets: `SOURCE=gsheet`, `GSHEET_ID=<sheet id>`, `GSHEET_TAB=<MIS tab>`, `SEND_LOG_BACKEND=gsheet`,
+   `GOOGLE_SERVICE_ACCOUNT_JSON=<poori JSON ek line me>` (server par file `service_account.json` bhi chalegi).
+4. Send-log tab `send_log` apne aap header ke saath banta hai. Live mode me Actions/Vercel par `SEND_LOG_BACKEND=csv` rakhoge to preflight run block kar dega.

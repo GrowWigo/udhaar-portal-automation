@@ -20,6 +20,16 @@ def run_checks(mode, cfg, templates, rows, tz):
         for ch in cfg["channels"]:
             if ch not in templates.get(m["id"], {}):
                 errs.append(f"template missing: {m['id']}/{ch}")
+    uses_gs = config.env("SOURCE", "csv") == "gsheet" or config.env("SEND_LOG_BACKEND", "csv") == "gsheet"
+    if mode == "live" and uses_gs:
+        from . import gsheets
+        if not config.env("GSHEET_ID"):
+            errs.append("env missing: GSHEET_ID")
+        if not gsheets.credentials_present():
+            errs.append("Google service account credentials missing")
+    if mode == "live" and config.env("SEND_LOG_BACKEND", "csv") == "csv" and (
+            config.env("VERCEL") or config.env("GITHUB_ACTIONS")):
+        errs.append("send log persist nahi hoga (ephemeral host): SEND_LOG_BACKEND=gsheet set karo")
     if mode == "live":
         for ch in cfg["channels"]:
             for k in CHANNELS[ch](mode, templates).required_env():

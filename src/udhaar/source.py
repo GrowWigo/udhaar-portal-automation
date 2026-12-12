@@ -13,8 +13,7 @@ def read_rows(kind, cfg_env):
         rows = list(ws.iter_rows(values_only=True))
         return [dict(zip(rows[0], r)) for r in rows[1:]]
     if kind == "gsheet":
-        import gspread  # optional dep
-        gc = gspread.service_account(filename=str(config.path(cfg_env["GOOGLE_SERVICE_ACCOUNT_FILE"])))
-        ws = gc.open_by_key(cfg_env["GSHEET_ID"]).worksheet(cfg_env["GSHEET_TAB"])
-        return ws.get_all_records()
+        from . import gsheets
+        vals = gsheets.worksheet(cfg_env["GSHEET_ID"], cfg_env["GSHEET_TAB"]).get_all_values()
+        return [dict(zip(vals[0], r)) for r in vals[1:]] if vals else []
     raise ValueError(f"unknown SOURCE {kind}")

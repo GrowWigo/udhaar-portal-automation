@@ -9,7 +9,7 @@ import yaml
 from . import config, source, followup
 from .cleaner import clean_rows
 from .rules import select_messages
-from .sendlog import SendLog
+from .sendlog import SendLog, open_sendlog
 from .status import map_status
 from .variables import build_vars, day_offset
 
@@ -24,7 +24,7 @@ def _rows():
 
 
 def _log():
-    return SendLog(config.path(config.env("SEND_LOG_PATH", "data/send_log.csv")))
+    return open_sendlog()
 
 
 def loans_view(run_date):

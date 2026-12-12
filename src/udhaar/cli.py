@@ -3,7 +3,7 @@ import sys
 from datetime import date, datetime
 from . import config, source, runner, followup
 from .cleaner import clean_rows
-from .sendlog import SendLog
+from .sendlog import SendLog, open_sendlog
 
 
 def main(argv=None):
@@ -27,7 +27,7 @@ def main(argv=None):
         cfg = config.load_rules()
         rows = source.read_rows(config.env("SOURCE", "csv"), config.source_env())
         loans, _ = clean_rows(rows, cfg["columns"])
-        log = SendLog(config.path(config.env("SEND_LOG_PATH", "data/send_log.csv")))
+        log = open_sendlog()
         print(followup.build(log, d or date.today(), {l.loan_no: l for l in loans}))
         return 0
     return runner.run(run_date=d, dry_run=getattr(a, "dry_run", False))

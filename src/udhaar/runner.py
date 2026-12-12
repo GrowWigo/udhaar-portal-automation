@@ -9,7 +9,7 @@ from .alerts import send_alert
 from .channels import CHANNELS
 from .cleaner import clean_rows
 from .rules import select_messages
-from .sendlog import SendLog
+from .sendlog import SendLog, open_sendlog
 from .status import map_status
 from .variables import build_vars, day_offset
 
@@ -72,7 +72,7 @@ def execute(run_date=None, mode=None, dry_run=False):
         send_alert(f"Udhaar run {run_date} BLOCKED: " + "; ".join(errs), alert_mode)
         return 1, {"run_date": str(run_date), "mode": mode, "blocked": True, "preflight_errors": errs}
     loans, issues = clean_rows(rows, cfg["columns"])
-    log = SendLog(config.path(config.env("SEND_LOG_PATH", "data/send_log.csv")))
+    log = open_sendlog()
     eff = mode
     if dry_run:
         class _Mem(SendLog):                      # dry-run: log ya outbox ko touch nahi karta
