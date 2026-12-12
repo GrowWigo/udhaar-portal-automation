@@ -25,7 +25,8 @@ def record(summary, code, trigger):
         status = "failed" if code else "ok"
     entry = {"ts": now().isoformat(timespec="seconds"), "trigger": trigger, "date": summary.get("run_date", ""),
              "mode": summary.get("mode", ""), "status": status, "loans": summary.get("loans_read", 0),
-             "sent": summary.get("sent", 0), "failed": len(summary.get("failures", [])),
-             "note": "; ".join(summary.get("preflight_errors", []))[:300]}
+             "sent": 0 if status == "dry" else summary.get("sent", 0), "failed": len(summary.get("failures", [])),
+             "note": ("planned %d messages" % len(summary.get("planned", [])) if status == "dry"
+                      else "; ".join(summary.get("preflight_errors", []))[:300])}
     settings.set_state("runs", json.dumps([entry] + list_runs()[:KEEP - 1]))
     return entry
