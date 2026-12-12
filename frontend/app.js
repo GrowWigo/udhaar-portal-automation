@@ -6,9 +6,13 @@ const inr = n => "₹" + Math.round(n || 0).toLocaleString("en-IN");
 const when = t => t ? esc(String(t).replace("T", " ").slice(0, 16)) : "—";
 const MSG = {pre_closure: "Pre-closure", due_date: "Due date", overdue: "Overdue", cibil: "CIBIL", part_payment: "Part-payment", debt_relief: "Debt relief"};
 const PAGES = {
-  dashboard: {title: "Dashboard", date: true}, loans: {title: "Loans", date: true}, sendlog: {title: "Send Log", date: true},
-  followup: {title: "Follow-up Lists", date: true}, run: {title: "Run Console", date: true},
-  settings: {title: "Settings", date: false}, alerts: {title: "Alerts & Outbox", date: false},
+  dashboard: {title: "Home", date: true, hint: "Chuni hui date par aaj kitne customers ko kaun sa message jayega, uska poora summary. Date upar se badal sakte ho."},
+  loans: {title: "Customers (Loans)", date: true, hint: "Sheet ke saare loans. Naam ya loan number se search karo. 'Aaj ka message' wale customers ko chun kar dekh sakte ho."},
+  sendlog: {title: "Bheje Gaye Messages", date: true, hint: "WhatsApp / SMS / Email jo bheje gaye: kab gaya, sent ya failed, kitni koshish lagi."},
+  followup: {title: "Follow-up / Call List", date: true, hint: "Jinko message delivered nahi hua ya padha nahi gaya, unki call list yahan banti hai."},
+  run: {title: "Messages Bhejo", date: true, hint: "Yahan se automatic schedule dekho ya khud se messages bhejo. Pehle 'Test Run' karo, phir asli."},
+  settings: {title: "Settings", date: false, hint: "Sab kuch yahan se badlo: Google Sheet, WhatsApp/SMS/Email keys, time, templates. Badlav ke baad Save dabana na bhoolo."},
+  alerts: {title: "Alerts", date: false, hint: "Failure ke alerts aur test-mode mein jo messages 'bheje' gaye unki copy."},
 };
 let page = "dashboard", sub = "", seq = 0, SET = null, lastRun = "";
 const cache = {loans: [], shown: 100};
@@ -73,7 +77,7 @@ const pages = {
       <select id="fs" aria-label="Status"><option value="">All status</option>${["OPEN", "PART_PAYMENT", "SKIP"].map(s => `<option ${filt.status === s ? "selected" : ""}>${s}</option>`).join("")}</select>
       <select id="fo" aria-label="Sort"><option value="day">Sort: due date</option><option value="out" ${filt.sort === "out" ? "selected" : ""}>Sort: outstanding</option><option value="name" ${filt.sort === "name" ? "selected" : ""}>Sort: name</option></select>
       <label><input type="checkbox" id="fm" ${filt.today ? "checked" : ""}> sirf is date ke message wale</label></div>
-      <div class="bar"><span class="muted" id="cnt"></span><button class="btn sec" id="csv">Download CSV</button></div><div id="lt"></div>`;
+      <div class="bar"><span class="muted" id="cnt"></span><button class="btn sec" id="csv">⬇ Excel/CSV download</button></div><div id="lt"></div>`;
   },
   async sendlog() {
     return `<div class="bar"><select id="sc" aria-label="Channel"><option value="">All channels</option><option>whatsapp</option><option>sms</option><option>email</option></select>
@@ -94,13 +98,13 @@ const pages = {
       <div class="card kpi"><div class="l">Schedule</div><div class="v">${sc.enabled ? esc(sc.time) : "OFF"}</div><div class="muted">${esc(sc.timezone)} · mode ${esc(sc.mode)}</div></div>
       <div class="card kpi"><div class="l">Next scheduled run</div><div class="v" style="font-size:18px">${sc.enabled ? when(sc.next_run) : "—"}</div>${badge("aaj: " + sc.state_today, stCls)}</div>
       <div class="card kpi"><div class="l">Last run</div><div style="margin-top:8px">${last}</div></div></div>
-      <div class="card"><h3>Manual trigger</h3>
-        <p class="muted">Upar chuni hui date ke liye abhi run karo. Dry-run kuch nahi bhejta. Dobara run karne par sirf failed/naye messages jaate hain (duplicate guard).
+      <div class="card"><h3>Abhi khud se bhejo</h3>
+        <p class="muted">Upar chuni hui date ke liye abhi run karo. Test mode mein kuch nahi bheja jata, sirf dikhata hai kya jayega. Dobara run karne par sirf failed / naye messages jaate hain, duplicate nahi.
         Time aur on/off: <a href="#settings/schedule">Settings → Schedule</a>.</p>
-        <div class="bar"><label><input type="checkbox" id="dry" checked> Dry-run (kuch bheje bina)</label><button class="btn" id="go">Run now</button></div>
+        <div class="bar"><label><input type="checkbox" id="dry" checked> Sirf test (kuch bheja nahi jayega)</label><button class="btn big" id="go">▶ Run karo</button></div>
         <div id="out" aria-live="polite">${lastRun || `<span class="muted">Result yahan dikhega…</span>`}</div></div>
-      <div class="card"><h3>Run history</h3><div id="hist">${histTable(sc.history)}</div></div>
-      <div class="card"><h3>MIS upload (CSV)</h3><div class="bar"><input type="file" id="mis" accept=".csv" aria-label="MIS CSV"><button class="btn sec" id="up">Upload</button></div></div>`;
+      <div class="card"><h3>Pichle runs</h3><div id="hist">${histTable(sc.history)}</div></div>
+      <div class="card"><h3>Sheet ki jagah CSV file upload karo (optional)</h3><div class="bar"><input type="file" id="mis" accept=".csv" aria-label="MIS CSV"><button class="btn sec" id="up">Upload</button></div></div>`;
   },
   async settings() {
     SET = await api("/settings");
@@ -169,7 +173,7 @@ const hooks = {
     $("#go").onclick = () => {
       const dry = $("#dry").checked;
       if (!dry && !confirm("REAL run: current mode ke hisaab se messages jaa sakte hain. Continue?")) return;
-      busy($("#go"), "Running…", async () => {
+      busy($("#go"), "Chal raha hai…", async () => {
         $("#out").innerHTML = `<div class="skel"></div>`;
         try {
           const j = await api("/run", {method: "POST", body: JSON.stringify({date: $("#date").value, dry_run: dry})});
@@ -226,8 +230,8 @@ async function drawSettings() {
       ${testable ? `<div class="fld"><label for="ttest">Test send (pehle Save karo)</label>
         <input type="text" id="ttest" placeholder="${g.id === "email" ? "test email address" : "10-digit test mobile"}" inputmode="${g.id === "email" ? "email" : "tel"}">
         ${g.id === "whatsapp" ? `<input type="text" id="tcamp" placeholder="AiSensy approved campaign name" aria-label="Campaign">` : ""}
-        <div><button class="btn sec" id="tsend">Send test ${esc(g.id)}</button></div><small class="muted">Saved credentials se REAL test message jaata hai.</small></div>` : ""}
-      <div class="bar"><button class="btn" id="ssave">Save ${esc(g.title)}</button>${g.id === "mis" ? `<button class="btn sec" id="stest">Test MIS connection</button>` : ""}</div><div id="sout"></div>`;
+        <div><button class="btn sec" id="tsend">Test message bhejo: ${esc(g.id)}</button></div><small class="muted">Saved credentials se REAL test message jaata hai.</small></div>` : ""}
+      <div class="bar"><button class="btn" id="ssave">Save ${esc(g.title)}</button>${g.id === "mis" ? `<button class="btn sec" id="stest">Google Sheet connection check karo</button>` : ""}</div><div id="sout"></div>`;
     const show = (v, ok) => { $("#sout").innerHTML = typeof v === "string" ? `<p class="${ok === false ? "err" : "muted"}">${esc(v)}</p>` : `<pre>${esc(JSON.stringify(v, null, 2))}</pre>`; };
     $("#ssave").onclick = () => busy($("#ssave"), "Saving…", async () => {
       try { await api("/settings", {method: "PUT", body: JSON.stringify({values: collect(g)})}); toast(g.title + " saved", "good"); await refresh(); }
@@ -267,7 +271,7 @@ async function load() {
   try {
     const html = await pages[page]();
     if (my !== seq) return;                         // beech me page badal gaya: purana response ignore
-    $("#page").innerHTML = html; hooks[page] && hooks[page]();
+    $("#page").innerHTML = `<p class="hint">${esc(meta.hint)}</p>` + html; hooks[page] && hooks[page]();
   } catch (e) {
     if (my !== seq || e.message === "auth") return;
     $("#page").innerHTML = `<div class="card state"><p class="err">${esc(e.message)}</p><button class="btn" id="retry">Retry</button></div>`;

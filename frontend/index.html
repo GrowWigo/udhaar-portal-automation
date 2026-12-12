@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#101935">
+<meta name="theme-color" content="#0a4020">
 <title>Udhaar Portal – Collections Automation</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233b5bdb'/%3E%3Cpath d='M9 9h4v9a3 3 0 0 0 6 0V9h4v9a7 7 0 0 1-14 0z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="icon" href="/static/logo.png">
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
 <div id="login" class="login hidden">
   <form class="card login-card" id="loginForm" autocomplete="off">
-    <div class="brand dark">Udhaar<span>Portal</span></div>
+    <img class="login-logo" src="/static/logo-full.png" alt="Udhaar Portal">
     <p class="muted">Dashboard access ke liye admin token daalo</p>
     <input id="token" type="password" placeholder="ADMIN_TOKEN" aria-label="Admin token" autocomplete="current-password" required>
     <button class="btn" type="submit">Login</button>
@@ -23,15 +23,15 @@
 <div id="app" class="app hidden">
   <div class="backdrop" id="backdrop"></div>
   <aside id="side" aria-label="Main navigation">
-    <div class="brand">Udhaar<span>Portal</span></div>
+    <div class="brand"><img src="/static/logo.png" alt="" width="36" height="36">UDHAAR <span>PORTAL</span></div>
     <nav id="nav">
-      <a href="#dashboard" data-p="dashboard">Dashboard</a>
-      <a href="#loans" data-p="loans">Loans</a>
-      <a href="#sendlog" data-p="sendlog">Send Log</a>
-      <a href="#followup" data-p="followup">Follow-up</a>
-      <a href="#run" data-p="run">Run Console</a>
-      <a href="#settings" data-p="settings">Settings</a>
-      <a href="#alerts" data-p="alerts">Alerts &amp; Outbox</a>
+      <a href="#dashboard" data-p="dashboard">🏠 Home</a>
+      <a href="#loans" data-p="loans">📋 Customers (Loans)</a>
+      <a href="#sendlog" data-p="sendlog">📨 Bheje Gaye Messages</a>
+      <a href="#followup" data-p="followup">📞 Follow-up / Call List</a>
+      <a href="#run" data-p="run">▶️ Messages Bhejo</a>
+      <a href="#settings" data-p="settings">⚙️ Settings</a>
+      <a href="#alerts" data-p="alerts">🔔 Alerts</a>
     </nav>
     <div class="side-foot"><button id="logout" class="linkbtn">Logout</button></div>
   </aside>
