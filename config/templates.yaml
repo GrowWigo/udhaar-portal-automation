@@ -1,0 +1,26 @@
+# Placeholder text. Real DLT/AiSensy approved templates milne par yahin replace karna.
+# whatsapp.params = AiSensy templateParams ka order. sms/email me {variable} format.
+pre_closure:
+  whatsapp: {campaign: udhaar_pre_closure, params: [name, loan_no, repayment_date, repay_amount, interest_saved]}
+  sms: "Hi {name}, loan {loan_no} Rs {repay_amount} due {repayment_date}. Pay early & save Rs {interest_saved}. - Udhaar Portal"
+  email: {subject: "Pay early and save Rs {interest_saved} - Loan {loan_no}", body: "Hi {name},\n\nYour loan {loan_no} of Rs {repay_amount} is due on {repayment_date}. Pay early and save Rs {interest_saved} interest.\n\n- Udhaar Portal"}
+due_date:
+  whatsapp: {campaign: udhaar_due_date, params: [name, loan_no, repay_amount]}
+  sms: "Hi {name}, loan {loan_no} Rs {repay_amount} is due today. Please pay today. - Udhaar Portal"
+  email: {subject: "Loan {loan_no} is due today", body: "Hi {name},\n\nYour loan {loan_no} of Rs {repay_amount} is due today ({repayment_date}).\n\n- Udhaar Portal"}
+overdue:
+  whatsapp: {campaign: udhaar_overdue, params: [name, loan_no, overdue_days, total_outstanding]}
+  sms: "Hi {name}, loan {loan_no} is {overdue_days} day(s) overdue. Total outstanding Rs {total_outstanding}. - Udhaar Portal"
+  email: {subject: "Loan {loan_no} overdue by {overdue_days} day(s)", body: "Hi {name},\n\nLoan {loan_no} due on {repayment_date} is {overdue_days} day(s) overdue. Penalty Rs {penalty}. Total outstanding Rs {total_outstanding}.\n\n- Udhaar Portal"}
+cibil:
+  whatsapp: {campaign: udhaar_cibil, params: [name, loan_no, overdue_days, total_outstanding]}
+  sms: "Hi {name}, loan {loan_no} is {overdue_days} days overdue (Rs {total_outstanding}). Unpaid dues may be reported to credit bureaus. - Udhaar Portal"
+  email: {subject: "Important: loan {loan_no} credit reporting notice", body: "Hi {name},\n\nLoan {loan_no} is {overdue_days} days overdue. Outstanding Rs {total_outstanding}. Unpaid dues may be reported to credit bureaus.\n\n- Udhaar Portal"}   # NBFC partner approval chahiye
+part_payment:
+  whatsapp: {campaign: udhaar_part_payment, params: [name, loan_no, amount_received, balance_due, total_outstanding]}
+  sms: "Hi {name}, received Rs {amount_received} on loan {loan_no}. Balance Rs {balance_due}, total outstanding Rs {total_outstanding}. - Udhaar Portal"
+  email: {subject: "Part-payment received - loan {loan_no}", body: "Hi {name},\n\nWe received Rs {amount_received} on loan {loan_no}. Balance due Rs {balance_due}; total outstanding Rs {total_outstanding} ({overdue_days} days overdue).\n\n- Udhaar Portal"}
+debt_relief:
+  whatsapp: {campaign: udhaar_debt_relief, params: [name, loan_no, overdue_days, total_outstanding]}
+  sms: "Hi {name}, loan {loan_no} is {overdue_days} days overdue (Rs {total_outstanding}). Contact us for a relief option. - Udhaar Portal"
+  email: {subject: "Relief options for loan {loan_no}", body: "Hi {name},\n\nLoan {loan_no} is {overdue_days} days overdue (Rs {total_outstanding}). Please contact us to discuss relief options.\n\n- Udhaar Portal"}

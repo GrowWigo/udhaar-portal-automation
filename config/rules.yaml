@@ -1,0 +1,67 @@
+# ======= Cadence + business rules. Naya message/day add karna = yahan row add karna =======
+brand: "Udhaar Portal"
+channels: [whatsapp, sms, email]
+
+finance:
+  interest_saved_pct_per_day: 1     # Loan Amount x 1% x days left
+  penalty_pct_per_day: 2            # Loan Amount x 2% x overdue days
+  max_automation_overdue_days: 20   # iske baad kuch nahi
+
+# MIS header -> canonical field (header prefix match, case-insensitive)
+columns:
+  lead_id: ["Lead Id"]
+  loan_no: ["Loan No"]
+  name: ["Customer Name"]
+  mobile: ["Mobile"]
+  alt_mobile: ["Alternate Mobile"]
+  email: ["Email"]
+  loan_amount: ["Loan Amount"]
+  repay_amount: ["Repay Amount"]
+  repayment_date: ["Repayment Date"]
+  status: ["Collection Status"]
+  received: ["Received Amount", "Received Amt"]
+  total_outstanding: ["Total Outstanding"]
+
+status:
+  closed_keywords: ["paid", "closed", "settled"]
+  part_payment_keywords: ["part"]
+  # "(not in 7-Dec MIS)" wale loans: send_flag = OPEN maan ke bhejo + flag | skip
+  stale_mis_policy: send_flag
+
+messages:
+  - id: pre_closure
+    name: Pre-closure
+    statuses: [OPEN]
+    days: [-7, -5, -3, -1, 0]
+    variables: [lead_id, name, mobile, alt_mobile, email, loan_no, repayment_date, repay_amount, interest_saved]
+  - id: due_date
+    name: Due date
+    statuses: [OPEN]
+    days: [0]
+    variables: [lead_id, name, mobile, alt_mobile, email, loan_no, repayment_date, repay_amount]
+  - id: overdue
+    name: Overdue reminder
+    statuses: [OPEN]
+    days: [1, 2, 3, 5, 7, 15]
+    variables: [name, loan_no, repayment_date, overdue_days, penalty, total_outstanding]
+  - id: cibil
+    name: CIBIL reporting
+    statuses: [OPEN]
+    days: [4, 5]
+    variables: [name, loan_no, repayment_date, overdue_days, total_outstanding]
+  - id: part_payment
+    name: Part-payment
+    statuses: [PART_PAYMENT]      # part-payment loans ko sirf yehi message jaata hai
+    days: [5]
+    variables: [name, loan_no, repayment_date, amount_received, balance_due, overdue_days, total_outstanding]
+  - id: debt_relief
+    name: Debt relief
+    statuses: [OPEN]
+    days: [15, 17, 20]
+    variables: [name, loan_no, repayment_date, overdue_days, total_outstanding]
+  # field_visit = manual (tools se alag list upload, automation me nahi)
+
+# Part-payment loan ko in message ids ke alawa kuch nahi jaata (statuses se bhi enforce hota hai)
+retry:
+  attempts: 3
+  backoff_seconds: 2

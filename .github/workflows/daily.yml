@@ -1,0 +1,43 @@
+name: daily-udhaar-run
+on:
+  schedule:
+    - cron: "0 3 * * *"        # 03:00 UTC = 08:30 IST (GitHub cron 10-30 min late ho sakta hai)
+  workflow_dispatch:
+    inputs:
+      date: {description: "YYYY-MM-DD (optional, test)", required: false}
+      dry_run: {description: "true = kuch bheje bina", default: "true"}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -r requirements.txt gspread
+      - name: Run
+        env:
+          MODE: live
+          SOURCE: gsheet
+          GSHEET_ID: ${{ secrets.GSHEET_ID }}
+          GSHEET_TAB: ${{ secrets.GSHEET_TAB }}
+          AISENSY_API_KEY: ${{ secrets.AISENSY_API_KEY }}
+          PRPSMS_URL: ${{ secrets.PRPSMS_URL }}
+          PRPSMS_API_KEY: ${{ secrets.PRPSMS_API_KEY }}
+          PRPSMS_SENDER_ID: ${{ secrets.PRPSMS_SENDER_ID }}
+          PRPSMS_ENTITY_ID: ${{ secrets.PRPSMS_ENTITY_ID }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+          ALERT_WHATSAPP_NUMBER: ${{ secrets.ALERT_WHATSAPP_NUMBER }}
+          TEST_ALLOWLIST: ${{ secrets.TEST_ALLOWLIST }}
+        run: |
+          echo '${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}' > service_account.json
+          ARGS=""
+          [ -n "${{ inputs.date }}" ] && ARGS="$ARGS --date ${{ inputs.date }}"
+          [ "${{ inputs.dry_run }}" = "true" ] && ARGS="$ARGS --dry-run"
+          python run.py run $ARGS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: run-output, path: output/}

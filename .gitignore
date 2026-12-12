@@ -1,0 +1,8 @@
+.env
+__pycache__/
+*.pyc
+.pytest_cache/
+output/
+data/send_log.csv
+*.json.key
+service_account.json
