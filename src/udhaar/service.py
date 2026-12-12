@@ -140,6 +140,35 @@ def test_mis():
             "columns_found": hm, "columns_missing": [c for c in cfg["columns"] if c not in hm and c != "alt_mobile"]}
 
 
+def test_channel(channel, to, campaign=""):
+    """Saved credentials se ek REAL test message bhejta hai (user ne recipient diya hai; MODE ignore)."""
+    from .channels import CHANNELS
+    from .cleaner import clean_email, clean_mobile
+    from .models import Loan
+    if channel not in CHANNELS:
+        raise ValueError("channel whatsapp/sms/email me se")
+    ch = CHANNELS[channel]("live", config.load_templates())
+    missing = [k for k in ch.required_env() if not config.env(k)]
+    if missing:
+        raise ValueError("pehle settings save karo: " + ", ".join(missing))
+    mobile, mail = clean_mobile(to), clean_email(to)
+    if channel == "email":
+        if not mail:
+            raise ValueError("valid email daalo")
+        payload = {"to": mail, "subject": "Udhaar Portal – test email", "body": "Ye ek test message hai. Email integration chal raha hai."}
+    else:
+        if not mobile:
+            raise ValueError("valid 10-digit mobile daalo")
+        if channel == "sms":
+            payload = {"mobile": mobile, "text": "Udhaar Portal test message. SMS integration chal raha hai."}
+        else:
+            if not campaign:
+                raise ValueError("AiSensy campaign name daalo (approved campaign)")
+            payload = {"campaignName": campaign, "templateParams": [], "destination": "91" + mobile}
+    res = ch.send_live(Loan(row_no=0, loan_no="TEST", mobile=mobile, email=mail), payload)
+    return {"ok": res.ok, "response": res.response}
+
+
 def save_mis(content: bytes):
     if config.env("SOURCE", "csv") != "csv":
         raise ValueError("Upload sirf SOURCE=csv me")

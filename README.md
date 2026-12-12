@@ -66,3 +66,8 @@ Settings kahan save hoti hain (`SETTINGS_BACKEND` env var):
 3. Env/Secrets: `SOURCE=gsheet`, `GSHEET_ID=<sheet id>`, `GSHEET_TAB=<MIS tab>`, `SEND_LOG_BACKEND=gsheet`,
    `GOOGLE_SERVICE_ACCOUNT_JSON=<poori JSON ek line me>` (server par file `service_account.json` bhi chalegi).
 4. Send-log tab `send_log` apne aap header ke saath banta hai. Live mode me Actions/Vercel par `SEND_LOG_BACKEND=csv` rakhoge to preflight run block kar dega.
+
+## Server par deploy (Vercel ki zaroorat nahi)
+`python tools/make_release.py` → `dist/udhaar-portal-release.zip` (sirf production code: Vercel/tests/dev files nahi).
+Server par unzip → `cp .env.example .env` (ADMIN_TOKEN set karo) → `docker compose up -d`.
+Integration credentials (AiSensy / PRPSMS / SMTP) dashboard → Settings me daalo: `data/settings.json` me save hoti hain (file permission 600). Har tab me **Send test** button hai.

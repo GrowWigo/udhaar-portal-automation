@@ -71,16 +71,24 @@ function tab(ss, name, header) {
   return sh;
 }
 
-// getDisplayValues = jaisa sheet me dikhta hai (text; dates DD-MM-YYYY jaise format me, mobile as-is)
+// Locale-independent: Date -> dd-MM-yyyy, number -> plain string (mobile/amount jaise sheet me hain)
+function cellText(v) {
+  if (Object.prototype.toString.call(v) === '[object Date]') {
+    return Utilities.formatDate(v, Session.getScriptTimeZone(), 'dd-MM-yyyy');
+  }
+  return v === null || v === undefined ? '' : String(v);
+}
+
 function readRows(sh) {
-  const vals = sh.getDataRange().getDisplayValues();
+  const vals = sh.getDataRange().getValues();
   if (vals.length < 2) return [];
-  const head = vals[0];
+  const head = vals[0].map(cellText);
   const rows = [];
   for (let i = 1; i < vals.length; i++) {
-    if (vals[i].join('') === '') continue;
+    const line = vals[i].map(cellText);
+    if (line.join('') === '') continue;
     const o = {};
-    for (let c = 0; c < head.length; c++) if (head[c] !== '') o[head[c]] = vals[i][c];
+    for (let c = 0; c < head.length; c++) if (head[c] !== '') o[head[c]] = line[c];
     rows.push(o);
   }
   return rows;

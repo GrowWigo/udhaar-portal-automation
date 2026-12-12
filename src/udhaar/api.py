@@ -135,6 +135,20 @@ def test_mis():
         return {"ok": False, "error": str(e)}
 
 
+class ChannelTest(BaseModel):
+    channel: str
+    to: str
+    campaign: str = ""
+
+
+@app.post("/api/settings/test-channel", dependencies=[Depends(auth)])
+def test_channel(req: ChannelTest):
+    try:
+        return service.test_channel(req.channel, req.to, req.campaign)
+    except Exception as e:
+        raise HTTPException(422, str(e))
+
+
 @app.post("/api/mis/upload", dependencies=[Depends(auth)])
 async def upload(file: UploadFile = File(...)):
     try:

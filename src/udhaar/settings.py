@@ -80,6 +80,10 @@ class FileStore:
     def save(self, data):
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+        try:
+            os.chmod(self.path, 0o600)           # secrets hain: sirf owner padh sake
+        except OSError:
+            pass
 
 
 class AppScriptStore:

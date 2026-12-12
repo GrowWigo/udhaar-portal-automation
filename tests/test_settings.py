@@ -110,3 +110,16 @@ def test_preflight_needs_appscript_creds_in_live(monkeypatch):
              "Repay Amount": 1, "Repayment Date": "01-01-2027", "Collection Status": "x", "Received Amount": 0}]
     errs = preflight.run_checks("live", CFG, TPL, rows, "Asia/Kolkata")
     assert "env missing: APPSCRIPT_URL" in errs and "env missing: APPSCRIPT_TOKEN" in errs
+
+
+def test_channel_test_send(monkeypatch):
+    from udhaar.channels.sms import Sms
+    from udhaar.channels.base import SendResult
+    sent = {}
+    monkeypatch.setattr(Sms, "send_live", lambda self, loan, payload: sent.update(payload) or SendResult(True, "ok"))
+    r = c.post("/api/settings/test-channel", json={"channel": "sms", "to": "9876543210"})
+    assert r.status_code == 422 and "PRPSMS" in r.json()["detail"]            # creds ke bina nahi jaata
+    settings.update({"PRPSMS_URL": "https://sms.example", "PRPSMS_API_KEY": "k", "PRPSMS_SENDER_ID": "UDHAAR"})
+    assert c.post("/api/settings/test-channel", json={"channel": "sms", "to": "12"}).status_code == 422
+    r = c.post("/api/settings/test-channel", json={"channel": "sms", "to": "9876543210"})
+    assert r.json()["ok"] and sent["mobile"] == "9876543210"

@@ -137,10 +137,19 @@ async function drawSettings() {
   const g = SET.groups.find(x => x.id === stab), p = $("#spanel");
   if (g) {
     p.innerHTML = `<h3>${esc(g.title)}</h3>${g.fields.map(fieldHtml).join("")}
+      ${["whatsapp", "sms", "email"].includes(g.id) ? `<div class="fld"><label>Test send (pehle Save karo)</label>
+        <input type="text" id="ttest" placeholder="${g.id === "email" ? "test email address" : "10-digit test mobile"}">
+        ${g.id === "whatsapp" ? `<input type="text" id="tcamp" placeholder="AiSensy approved campaign name">` : ""}
+        <div><button class="btn sec" id="tsend">Send test ${esc(g.id)}</button></div><small class="muted">Saved credentials se REAL test message jaata hai.</small></div>` : ""}
       <div class="bar"><button class="btn" id="ssave">Save ${esc(g.title)}</button>${g.id === "mis" ? `<button class="btn sec" id="stest">Test MIS connection</button>` : ""}</div><pre id="sout" class="hidden"></pre>`;
     $("#ssave").onclick = async () => {
       try { await api("/settings", {method: "PUT", body: JSON.stringify({values: collect(g)})}); toast(g.title + " saved"); SET = await api("/settings"); drawSettings(); }
       catch (e) { toast("Error: " + e.message); }
+    };
+    if ($("#tsend")) $("#tsend").onclick = async () => {
+      $("#sout").classList.remove("hidden"); $("#sout").textContent = "Sending…";
+      try { $("#sout").textContent = JSON.stringify(await api("/settings/test-channel", {method: "POST", body: JSON.stringify({channel: g.id, to: $("#ttest").value, campaign: $("#tcamp") ? $("#tcamp").value : ""})}), null, 2); }
+      catch (e) { $("#sout").textContent = e.message; }
     };
     if (g.id === "mis") $("#stest").onclick = async () => {
       $("#sout").classList.remove("hidden"); $("#sout").textContent = "Testing… (pehle Save karo)";
