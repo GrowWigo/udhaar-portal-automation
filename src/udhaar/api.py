@@ -105,7 +105,11 @@ async def upload(file: UploadFile = File(...)):
 
 @app.get("/")
 def index():
-    return FileResponse(FRONTEND / "index.html")
+    f = FRONTEND / "index.html"
+    if not f.exists():
+        raise HTTPException(404, "frontend/ bundle me nahi mila")
+    return FileResponse(f)
 
 
-app.mount("/static", StaticFiles(directory=FRONTEND), name="static")
+if FRONTEND.is_dir():
+    app.mount("/static", StaticFiles(directory=FRONTEND), name="static")
