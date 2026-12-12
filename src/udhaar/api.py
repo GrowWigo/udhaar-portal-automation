@@ -1,0 +1,111 @@
+"""FastAPI backend. UI `frontend/` yahin se serve hoti hai."""
+import hmac
+from datetime import date, datetime
+from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+from . import config, runner, service
+
+config.load_env()
+app = FastAPI(title="Udhaar Portal Automation", version="1.0.0")
+FRONTEND = config.ROOT / "frontend"
+
+
+def auth(authorization: str = Header(default="")):
+    token = config.env("ADMIN_TOKEN")
+    if not token:
+        if config.env("MODE", "mock") == "live":
+            raise HTTPException(503, "ADMIN_TOKEN set karo (live mode)")
+        return
+    if not hmac.compare_digest(authorization.removeprefix("Bearer ").strip(), token):
+        raise HTTPException(401, "invalid token")
+
+
+def d(s):
+    try:
+        return datetime.strptime(s, "%Y-%m-%d").date() if s else service.today()
+    except ValueError:
+        raise HTTPException(422, "date YYYY-MM-DD")
+
+
+@app.get("/api/health")
+def health():
+    return {"ok": True, "mode": config.env("MODE", "mock"), "auth_required": bool(config.env("ADMIN_TOKEN"))}
+
+
+@app.get("/api/overview", dependencies=[Depends(auth)])
+def overview(date: str = ""):
+    return service.overview(d(date))
+
+
+@app.get("/api/loans", dependencies=[Depends(auth)])
+def loans(date: str = ""):
+    rows, issues = service.loans_view(d(date))
+    return {"loans": rows, "issues": issues}
+
+
+@app.get("/api/sendlog", dependencies=[Depends(auth)])
+def sendlog(date: str = "", channel: str = "", status: str = ""):
+    return service.sendlog_view(date or None, channel or None, status or None)
+
+
+@app.get("/api/followup", dependencies=[Depends(auth)])
+def followup(date: str = ""):
+    return service.followup_view(d(date))
+
+
+@app.get("/api/alerts", dependencies=[Depends(auth)])
+def alerts():
+    return {"alerts": service.alerts_view(), "outbox": service.outbox_view()}
+
+
+class RunReq(BaseModel):
+    date: str = ""
+    dry_run: bool = True
+
+
+@app.post("/api/run", dependencies=[Depends(auth)])
+def run(req: RunReq):
+    code, summary = runner.execute(run_date=d(req.date), dry_run=req.dry_run)
+    summary["exit_code"] = code
+    return summary
+
+
+@app.get("/api/config/{name}", dependencies=[Depends(auth)])
+def get_cfg(name: str):
+    if name not in service.FILES:
+        raise HTTPException(404)
+    return {"name": name, "yaml": service.get_config(name)}
+
+
+class CfgReq(BaseModel):
+    yaml: str
+
+
+@app.put("/api/config/{name}", dependencies=[Depends(auth)])
+def put_cfg(name: str, body: CfgReq):
+    if name not in service.FILES:
+        raise HTTPException(404)
+    try:
+        service.save_config(name, body.yaml)
+    except Exception as e:
+        raise HTTPException(422, str(e))
+    return {"saved": True}
+
+
+@app.post("/api/mis/upload", dependencies=[Depends(auth)])
+async def upload(file: UploadFile = File(...)):
+    try:
+        n = service.save_mis(await file.read())
+    except Exception as e:
+        raise HTTPException(422, str(e))
+    return {"rows": n}
+
+
+@app.get("/")
+def index():
+    return FileResponse(FRONTEND / "index.html")
+
+
+app.mount("/static", StaticFiles(directory=FRONTEND), name="static")

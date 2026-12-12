@@ -3,5 +3,6 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt gspread
 COPY . .
-# server par: cron / scheduler se "python run.py run" chalao
-CMD ["python", "run.py", "run"]
+EXPOSE 8000
+# default: dashboard + API. Scheduler service: "python scheduler.py" (docker-compose.yml)
+CMD ["python", "run.py", "serve", "--host", "0.0.0.0", "--port", "8000"]

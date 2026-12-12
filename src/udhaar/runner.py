@@ -54,7 +54,8 @@ def process(loans, run_date, cfg, templates, mode, log, allow_m=(), allow_e=()):
     return stats, failures, plan
 
 
-def run(run_date=None, mode=None, dry_run=False):
+def execute(run_date=None, mode=None, dry_run=False):
+    """Engine entry. returns (exit_code, summary dict). API aur CLI dono yahi use karte hain."""
     config.load_env()
     mode = mode or config.env("MODE", "mock")
     cfg, templates = config.load_rules(), config.load_templates()
@@ -70,32 +71,34 @@ def run(run_date=None, mode=None, dry_run=False):
     errs = preflight.run_checks(mode, cfg, templates, rows, tz)
     if errs:
         send_alert(f"Udhaar run {run_date} BLOCKED: " + "; ".join(errs), alert_mode)
-        print("PREFLIGHT FAIL:", errs)
-        return 1
+        return 1, {"run_date": str(run_date), "mode": mode, "blocked": True, "preflight_errors": errs}
     loans, issues = clean_rows(rows, cfg["columns"])
     log = SendLog(config.path(config.env("SEND_LOG_PATH", "data/send_log.csv")))
+    eff = mode
     if dry_run:
         class _Mem(SendLog):                      # dry-run: log ya outbox ko touch nahi karta
             def __init__(s): s.rows = {}; s.path = None
             def save(s): pass
-        log = _Mem()
-        mode = "dry"
-    stats, failures, plan = process(loans, run_date, cfg, templates, "mock" if mode == "dry" else mode, log,
+        log, eff = _Mem(), "dry"
+    stats, failures, plan = process(loans, run_date, cfg, templates, "mock" if eff == "dry" else eff, log,
                                     config.csv_list(config.env("TEST_ALLOWLIST")),
                                     config.csv_list(config.env("TEST_EMAIL_ALLOWLIST")))
     log.save()
-    summary = {"run_date": str(run_date), "mode": mode, "loans_read": len(loans),
+    summary = {"run_date": str(run_date), "mode": eff, "blocked": False, "loans_read": len(loans),
                "data_issues": issues, "stats": dict(stats), "failures": failures,
-               "stale_mis_loans": sum("stale_mis" in l.flags for l in loans)}
-    if mode == "dry":
-        summary["planned"] = [list(p) for p in plan]
+               "stale_mis_loans": sum("stale_mis" in l.flags for l in loans),
+               "sent": sum(v for k, v in stats.items() if k.startswith("sent")),
+               "planned": [list(p) for p in plan] if eff == "dry" else []}
     out = config.path(f"output/summary_{run_date}.json")
     out.parent.mkdir(exist_ok=True)
     out.write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
-    sent = sum(v for k, v in stats.items() if k.startswith("sent"))
-    msg = (f"Udhaar {run_date} [{mode}]: loans={len(loans)} sent={sent} failed={len(failures)} "
+    msg = (f"Udhaar {run_date} [{eff}]: loans={len(loans)} sent={summary['sent']} failed={len(failures)} "
            f"data_issues={len(issues)} stale_mis={summary['stale_mis_loans']}")
     print(msg)
-    if mode != "dry":
+    if eff != "dry":
         send_alert(msg + (" | FAILURES: " + "; ".join(failures[:5]) if failures else ""), alert_mode)
-    return 1 if failures else 0
+    return (1 if failures else 0), summary
+
+
+def run(run_date=None, mode=None, dry_run=False):
+    return execute(run_date, mode, dry_run)[0]

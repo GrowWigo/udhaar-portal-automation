@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Udhaar Portal – Collections Automation</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div id="login" class="login hidden"><div class="card">
+  <h2>Udhaar Portal</h2><p class="muted">Admin token daalo</p>
+  <input id="token" type="password" placeholder="ADMIN_TOKEN"><button id="loginBtn" class="btn">Login</button>
+  <p id="loginErr" class="err"></p></div></div>
+
+<div id="app" class="app hidden">
+  <aside>
+    <div class="brand">Udhaar<span>Portal</span></div>
+    <nav>
+      <a data-p="dashboard" class="on">Dashboard</a><a data-p="loans">Loans</a>
+      <a data-p="sendlog">Send Log</a><a data-p="followup">Follow-up</a>
+      <a data-p="run">Run Console</a><a data-p="config">Rules &amp; Templates</a>
+      <a data-p="alerts">Alerts &amp; Outbox</a>
+    </nav>
+    <div class="side-foot"><span id="modeBadge" class="badge"></span><a id="logout">Logout</a></div>
+  </aside>
+  <main>
+    <header><h1 id="title">Dashboard</h1>
+      <label class="muted">Date <input type="date" id="date"></label></header>
+    <section id="page"></section>
+  </main>
+</div>
+<div id="toast" class="toast hidden"></div>
+<script src="/static/app.js"></script>
+</body></html>

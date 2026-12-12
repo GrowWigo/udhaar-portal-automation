@@ -1,0 +1,14 @@
+services:
+  app:
+    build: .
+    command: python run.py serve --host 0.0.0.0 --port 8000
+    ports: ["8000:8000"]
+    env_file: .env
+    volumes: ["./data:/app/data", "./output:/app/output"]
+    restart: unless-stopped
+  scheduler:   # server par daily run (8:30 IST); GitHub Actions ki jagah
+    build: .
+    env_file: .env
+    volumes: ["./data:/app/data", "./output:/app/output"]
+    command: python scheduler.py
+    restart: unless-stopped

@@ -1,0 +1,142 @@
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const inr = n => "₹" + Math.round(n || 0).toLocaleString("en-IN");
+let page = "dashboard", cache = {};
+const titles = {dashboard:"Dashboard",loans:"Loans",sendlog:"Send Log",followup:"Follow-up Lists",run:"Run Console",config:"Rules & Templates",alerts:"Alerts & Outbox"};
+const MSG = {pre_closure:"Pre-closure",due_date:"Due date",overdue:"Overdue",cibil:"CIBIL",part_payment:"Part-payment",debt_relief:"Debt relief"};
+
+function toast(t){const e=$("#toast");e.textContent=t;e.classList.remove("hidden");setTimeout(()=>e.classList.add("hidden"),3500)}
+async function api(path, opt = {}) {
+  const h = {"Authorization": "Bearer " + (localStorage.token || "")};
+  if (opt.body && typeof opt.body === "string") h["Content-Type"] = "application/json";
+  const r = await fetch("/api" + path, {...opt, headers: h});
+  if (r.status === 401 || r.status === 503) { showLogin(r.status === 503 ? "Server par ADMIN_TOKEN set karo" : "Invalid token"); throw new Error("auth"); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.detail || r.statusText);
+  return j;
+}
+const q = () => "date=" + $("#date").value;
+const badge = s => `<span class="badge b-${esc(s)}">${esc(s)}</span>`;
+function table(cols, rows, keys) {
+  return `<div class="tw"><table><thead><tr>${cols.map(c=>`<th>${c}</th>`).join("")}</tr></thead><tbody>` +
+    rows.map(r => `<tr>${keys.map(k => `<td>${typeof k === "function" ? k(r) : esc(r[k])}</td>`).join("")}</tr>`).join("") +
+    `</tbody></table></div>` + (rows.length ? "" : `<p class="muted">Koi data nahi</p>`);
+}
+function bars(obj, fmt = x => x) {
+  const m = Math.max(1, ...Object.values(obj));
+  return Object.entries(obj).map(([k, v]) => `<div class="hb"><span class="n">${esc(fmt(k))}</span><span class="t"><i style="width:${v/m*100}%"></i></span><b>${v}</b></div>`).join("") || `<p class="muted">—</p>`;
+}
+
+const pages = {
+  async dashboard() {
+    const o = await api("/overview?" + q());
+    const sent = Object.entries(o.sent_today).map(([c, v]) => `${c}: ${v.sent || 0} sent / ${v.failed || 0} failed`).join("<br>") || "Aaj abhi kuch nahi bheja";
+    return `<div class="grid">
+      ${[["Total loans", o.total_loans], ["Planned messages", o.planned_total], ["Active outstanding", inr(o.outstanding_total)],
+         ["Data issues", o.data_issues.length]].map(([l, v]) => `<div class="card kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("")}</div>
+      <div class="row2">
+        <div class="card"><h3>Aaj kis message ke kitne</h3>${bars(o.planned_by_message, k => MSG[k] || k)}</div>
+        <div class="card"><h3>Portfolio buckets</h3>${bars(o.buckets, k => ({upcoming:"Upcoming (T-)",due_today:"Due today",overdue_1_20:"Overdue 1-20 days",overdue_20_plus:"Overdue 20+ (no automation)"}[k]))}<h3>Status</h3>${bars(o.by_status)}</div>
+      </div>
+      <div class="card" style="margin-top:14px"><h3>Aaj ka send status</h3><p>${sent}</p></div>`;
+  },
+  async loans() {
+    const j = await api("/loans?" + q()); cache.loans = j.loans;
+    return `<div class="bar"><input id="f" placeholder="Search name / loan / lead…" style="min-width:260px">
+      <select id="fs"><option value="">All status</option><option>OPEN</option><option>PART_PAYMENT</option><option>SKIP</option></select>
+      <label><input type="checkbox" id="fm"> sirf aaj message wale</label><span class="muted" id="cnt"></span></div><div id="lt"></div>`;
+  },
+  async sendlog() {
+    return `<div class="bar"><select id="sc"><option value="">All channels</option><option>whatsapp</option><option>sms</option><option>email</option></select>
+      <select id="ss"><option value="">All status</option><option>sent</option><option>failed</option></select><button class="btn sec" id="sgo">Filter</button></div><div id="st"></div>`;
+  },
+  async followup() {
+    const j = await api("/followup?" + q()); const names = {call_list: "Call list (reachable)", call_sms_email_list: "Call + SMS + Email (delivered, not read)", tracing_list: "Tracing list (failed)"};
+    return Object.entries(j.lists).map(([k, rows]) => `<div class="card" style="margin-bottom:14px"><h3>${names[k]} <span class="badge">${rows.length}</span></h3>` +
+      table(["Lead", "Loan", "Message", "Result", "Mobile", "Alt", "Action"], rows, ["lead_id", "loan_no", "message", "whatsapp_result", "mobile", "alt_mobile", "action"]) + `</div>`).join("");
+  },
+  async run() {
+    return `<div class="card"><h3>Run console</h3><p class="muted">Dry-run kuch nahi bhejta, sirf plan dikhata hai. Live mode me real send hota hai.</p>
+      <div class="bar"><label><input type="checkbox" id="dry" checked> Dry-run</label><button class="btn" id="go">Run for selected date</button></div>
+      <pre id="out">Result yahan dikhega…</pre></div>
+      <div class="card" style="margin-top:14px"><h3>MIS upload (CSV)</h3><div class="bar"><input type="file" id="mis" accept=".csv"><button class="btn sec" id="up">Upload</button></div></div>`;
+  },
+  async config() {
+    const [r, t] = await Promise.all([api("/config/rules"), api("/config/templates")]);
+    return ["rules", "templates"].map((n, i) => `<div class="card" style="margin-bottom:14px"><h3>${n}.yaml</h3><textarea id="y-${n}">${esc((i ? t : r).yaml)}</textarea>
+      <div class="bar" style="margin-top:8px"><button class="btn" data-save="${n}">Save ${n}</button><span class="muted">Validate hokar save hoga, backup .bak me</span></div></div>`).join("");
+  },
+  async alerts() {
+    const j = await api("/alerts");
+    return `<div class="card"><h3>Alerts</h3><pre>${esc(j.alerts.join("\n") || "—")}</pre></div>
+      <div class="card" style="margin-top:14px"><h3>Mock outbox (latest)</h3>${table(["Time", "Channel", "Message", "Loan", "Payload"], j.outbox, ["ts", "channel", "message_id", "loan_no", r => esc(JSON.stringify(r.payload)).slice(0, 140)])}</div>`;
+  }
+};
+
+const hooks = {
+  loans() {
+    const draw = () => {
+      const t = $("#f").value.toLowerCase(), s = $("#fs").value, m = $("#fm").checked;
+      const rows = cache.loans.filter(l => (!s || l.status === s) && (!m || l.messages.length) &&
+        (!t || (l.name + l.loan_no + l.lead_id).toLowerCase().includes(t)));
+      $("#cnt").textContent = rows.length + " loans";
+      $("#lt").innerHTML = table(["Lead", "Loan", "Name", "Due", "Day", "Status", "Repay", "Outstanding", "Messages today", "Flags"], rows.slice(0, 400),
+        ["lead_id", "loan_no", "name", "repayment_date", "day_label", l => badge(l.status) + (l.skip_reason ? ` <span class="muted">${esc(l.skip_reason)}</span>` : ""),
+         l => inr(l.repay_amount), l => inr(l.total_outstanding), l => l.messages.map(x => MSG[x]).join(", "), l => l.flags.map(f => `<span class="badge b-warn">${esc(f)}</span>`).join(" ")]);
+    };
+    ["#f", "#fs", "#fm"].forEach(s => $(s).addEventListener("input", draw)); draw();
+  },
+  sendlog() {
+    const go = async () => {
+      const rows = await api(`/sendlog?${q()}&channel=${$("#sc").value}&status=${$("#ss").value}`);
+      $("#st").innerHTML = table(["Time", "Loan", "Message", "Channel", "Status", "Delivery", "Tries", "Response"], rows,
+        ["ts", "loan_no", "message_id", "channel", r => badge(r.status), "delivery_status", "attempts", "response"]);
+    };
+    $("#sgo").onclick = go; go();
+  },
+  run() {
+    $("#go").onclick = async () => {
+      const dry = $("#dry").checked;
+      if (!dry && !confirm("LIVE run: real messages jayenge (mode ke hisaab se). Continue?")) return;
+      $("#go").disabled = true; $("#out").textContent = "Running…";
+      try { const j = await api("/run", {method: "POST", body: JSON.stringify({date: $("#date").value, dry_run: dry})});
+        delete j.planned; $("#out").textContent = JSON.stringify(j, null, 2); toast(j.blocked ? "Run BLOCKED – preflight fail" : "Run complete"); }
+      catch (e) { $("#out").textContent = e.message; } $("#go").disabled = false;
+    };
+    $("#up").onclick = async () => {
+      const f = $("#mis").files[0]; if (!f) return toast("File chuno");
+      const fd = new FormData(); fd.append("file", f);
+      const r = await fetch("/api/mis/upload", {method: "POST", body: fd, headers: {Authorization: "Bearer " + (localStorage.token || "")}});
+      const j = await r.json(); toast(r.ok ? j.rows + " rows upload hue" : j.detail);
+    };
+  },
+  config() {
+    document.querySelectorAll("[data-save]").forEach(b => b.onclick = async () => {
+      const n = b.dataset.save;
+      try { await api("/config/" + n, {method: "PUT", body: JSON.stringify({yaml: $("#y-" + n).value})}); toast(n + " saved"); }
+      catch (e) { toast("Error: " + e.message); }
+    });
+  }
+};
+
+async function load() {
+  $("#title").textContent = titles[page];
+  document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.dataset.p === page));
+  $("#page").innerHTML = `<p class="muted">Loading…</p>`;
+  try { $("#page").innerHTML = await pages[page](); hooks[page] && hooks[page](); }
+  catch (e) { if (e.message !== "auth") $("#page").innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+function showLogin(msg) { $("#app").classList.add("hidden"); $("#login").classList.remove("hidden"); $("#loginErr").textContent = msg || ""; }
+async function start() {
+  const h = await (await fetch("/api/health")).json();
+  $("#modeBadge").textContent = h.mode.toUpperCase(); $("#modeBadge").className = "badge b-" + h.mode;
+  if (h.auth_required && !localStorage.token) return showLogin();
+  $("#login").classList.add("hidden"); $("#app").classList.remove("hidden");
+  $("#date").value ||= new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10);
+  load();
+}
+document.querySelectorAll("nav a").forEach(a => a.onclick = () => { page = a.dataset.p; load(); });
+$("#date").onchange = load;
+$("#loginBtn").onclick = () => { localStorage.token = $("#token").value; start(); };
+$("#logout").onclick = () => { localStorage.removeItem("token"); showLogin(); };
+start();
