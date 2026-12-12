@@ -20,8 +20,7 @@ def today():
 
 
 def _rows():
-    return source.read_rows(config.env("SOURCE", "csv"), {k: config.env(k) for k in
-            ["MIS_PATH", "GSHEET_ID", "GSHEET_TAB", "GOOGLE_SERVICE_ACCOUNT_FILE"]})
+    return source.read_rows(config.env("SOURCE", "csv"), config.source_env())
 
 
 def _log():

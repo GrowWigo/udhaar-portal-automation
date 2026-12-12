@@ -63,8 +63,7 @@ def execute(run_date=None, mode=None, dry_run=False):
     run_date = run_date or datetime.now(ZoneInfo(tz)).date()
     alert_mode = mode
     try:
-        rows = source.read_rows(config.env("SOURCE", "csv"), {k: config.env(k) for k in
-            ["MIS_PATH", "GSHEET_ID", "GSHEET_TAB", "GOOGLE_SERVICE_ACCOUNT_FILE"]})
+        rows = source.read_rows(config.env("SOURCE", "csv"), config.source_env())
     except Exception as e:
         rows = []
         send_alert(f"Udhaar run {run_date}: MIS read fail: {e}", alert_mode)

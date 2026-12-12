@@ -25,8 +25,7 @@ def main(argv=None):
     if a.cmd == "followup":
         config.load_env()
         cfg = config.load_rules()
-        rows = source.read_rows(config.env("SOURCE", "csv"), {k: config.env(k) for k in
-            ["MIS_PATH", "GSHEET_ID", "GSHEET_TAB", "GOOGLE_SERVICE_ACCOUNT_FILE"]})
+        rows = source.read_rows(config.env("SOURCE", "csv"), config.source_env())
         loans, _ = clean_rows(rows, cfg["columns"])
         log = SendLog(config.path(config.env("SEND_LOG_PATH", "data/send_log.csv")))
         print(followup.build(log, d or date.today(), {l.loan_no: l for l in loans}))

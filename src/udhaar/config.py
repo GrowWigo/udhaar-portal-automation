@@ -38,3 +38,10 @@ def load_templates():
 
 def csv_list(value):
     return [x.strip() for x in value.split(",") if x.strip()]
+
+
+def source_env():
+    """MIS source settings with safe defaults (Vercel par .env nahi hota)."""
+    return {"MIS_PATH": env("MIS_PATH", "data/mis_dummy.csv"), "GSHEET_ID": env("GSHEET_ID"),
+            "GSHEET_TAB": env("GSHEET_TAB", "Sheet1"),
+            "GOOGLE_SERVICE_ACCOUNT_FILE": env("GOOGLE_SERVICE_ACCOUNT_FILE", "service_account.json")}
