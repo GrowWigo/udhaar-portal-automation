@@ -21,6 +21,9 @@ def run_checks(mode, cfg, templates, rows, tz):
             if ch not in templates.get(m["id"], {}):
                 errs.append(f"template missing: {m['id']}/{ch}")
     uses_gs = config.env("SOURCE", "csv") == "gsheet" or config.env("SEND_LOG_BACKEND", "csv") == "gsheet"
+    uses_as = "appscript" in (config.env("SOURCE", "csv"), config.env("SEND_LOG_BACKEND", "csv"))
+    if mode == "live" and uses_as:
+        errs += [f"env missing: {k}" for k in ("APPSCRIPT_URL", "APPSCRIPT_TOKEN") if not config.env(k)]
     if mode == "live" and uses_gs:
         from . import gsheets
         if not config.env("GSHEET_ID"):

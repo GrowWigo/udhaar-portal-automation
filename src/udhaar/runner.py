@@ -4,7 +4,7 @@ import time
 from collections import Counter
 from datetime import datetime
 from zoneinfo import ZoneInfo
-from . import config, source, preflight
+from . import config, source, preflight, settings
 from .alerts import send_alert
 from .channels import CHANNELS
 from .cleaner import clean_rows
@@ -57,6 +57,7 @@ def process(loans, run_date, cfg, templates, mode, log, allow_m=(), allow_e=()):
 def execute(run_date=None, mode=None, dry_run=False):
     """Engine entry. returns (exit_code, summary dict). API aur CLI dono yahi use karte hain."""
     config.load_env()
+    settings.apply()
     mode = mode or config.env("MODE", "mock")
     cfg, templates = config.load_rules(), config.load_templates()
     tz = config.env("TZ_NAME", "Asia/Kolkata")

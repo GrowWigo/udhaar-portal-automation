@@ -5,10 +5,16 @@ from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
-from . import config, runner, service
+from . import config, runner, service, settings
 
 config.load_env()
-app = FastAPI(title="Udhaar Portal Automation", version="1.0.0")
+
+
+def load_settings():
+    settings.apply()
+
+
+app = FastAPI(title="Udhaar Portal Automation", version="1.1.0", dependencies=[Depends(load_settings)])
 FRONTEND = config.ROOT / "frontend"
 
 
@@ -92,6 +98,41 @@ def put_cfg(name: str, body: CfgReq):
     except Exception as e:
         raise HTTPException(422, str(e))
     return {"saved": True}
+
+
+@app.delete("/api/config/{name}", dependencies=[Depends(auth)])
+def reset_cfg(name: str):
+    if name not in service.FILES:
+        raise HTTPException(404)
+    service.reset_config(name)
+    return {"reset": True}
+
+
+@app.get("/api/settings", dependencies=[Depends(auth)])
+def get_settings():
+    return settings.view()
+
+
+class SettingsReq(BaseModel):
+    values: dict = {}
+    clear: list = []
+
+
+@app.put("/api/settings", dependencies=[Depends(auth)])
+def put_settings(body: SettingsReq):
+    try:
+        settings.update(body.values, body.clear)
+    except Exception as e:
+        raise HTTPException(422, str(e))
+    return {"saved": True}
+
+
+@app.post("/api/settings/test-mis", dependencies=[Depends(auth)])
+def test_mis():
+    try:
+        return {"ok": True, **service.test_mis()}
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
 
 
 @app.post("/api/mis/upload", dependencies=[Depends(auth)])

@@ -82,7 +82,27 @@ class GSheetSendLog(SendLog):
             self._load()          # naye row numbers sync
 
 
+class AppScriptSendLog(SendLog):
+    """Send-log Google Sheet me, Apps Script ke through (service account ki zaroorat nahi)."""
+
+    def __init__(self):
+        from . import appscript
+        self.call, self.path, self.dirty = appscript.call, None, set()
+        self.rows = {r["key"]: {c: r.get(c, "") for c in COLS} for r in self.call("sendlog_get")["rows"] if r.get("key")}
+
+    def record(self, key, **kw):
+        super().record(key, **kw)
+        self.dirty.add(key)
+
+    def save(self):
+        if self.dirty:
+            self.call("sendlog_upsert", rows=[{c: str(self.rows[k].get(c, "")) for c in COLS} for k in sorted(self.dirty)])
+            self.dirty.clear()
+
+
 def open_sendlog():
+    if config.env("SEND_LOG_BACKEND", "csv") == "appscript":
+        return AppScriptSendLog()
     if config.env("SEND_LOG_BACKEND", "csv") == "gsheet":
         from . import gsheets
         sid = config.env("GSHEET_SENDLOG_ID") or config.env("GSHEET_ID")

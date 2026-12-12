@@ -1,8 +1,8 @@
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const inr = n => "₹" + Math.round(n || 0).toLocaleString("en-IN");
-let page = "dashboard", cache = {};
-const titles = {dashboard:"Dashboard",loans:"Loans",sendlog:"Send Log",followup:"Follow-up Lists",run:"Run Console",config:"Rules & Templates",alerts:"Alerts & Outbox"};
+let page = "dashboard", cache = {}, SET = null, stab = "general";
+const titles = {dashboard:"Dashboard",loans:"Loans",sendlog:"Send Log",followup:"Follow-up Lists",run:"Run Console",settings:"Settings",alerts:"Alerts & Outbox"};
 const MSG = {pre_closure:"Pre-closure",due_date:"Due date",overdue:"Overdue",cibil:"CIBIL",part_payment:"Part-payment",debt_relief:"Debt relief"};
 
 function toast(t){const e=$("#toast");e.textContent=t;e.classList.remove("hidden");setTimeout(()=>e.classList.add("hidden"),3500)}
@@ -61,11 +61,7 @@ const pages = {
       <pre id="out">Result yahan dikhega…</pre></div>
       <div class="card" style="margin-top:14px"><h3>MIS upload (CSV)</h3><div class="bar"><input type="file" id="mis" accept=".csv"><button class="btn sec" id="up">Upload</button></div></div>`;
   },
-  async config() {
-    const [r, t] = await Promise.all([api("/config/rules"), api("/config/templates")]);
-    return ["rules", "templates"].map((n, i) => `<div class="card" style="margin-bottom:14px"><h3>${n}.yaml</h3><textarea id="y-${n}">${esc((i ? t : r).yaml)}</textarea>
-      <div class="bar" style="margin-top:8px"><button class="btn" data-save="${n}">Save ${n}</button><span class="muted">Validate hokar save hoga, backup .bak me</span></div></div>`).join("");
-  },
+  async settings() { SET = await api("/settings"); return `<div id="warns"></div><div class="tabs" id="stabs"></div><div class="card" id="spanel"></div>`; },
   async alerts() {
     const j = await api("/alerts");
     return `<div class="card"><h3>Alerts</h3><pre>${esc(j.alerts.join("\n") || "—")}</pre></div>
@@ -110,14 +106,55 @@ const hooks = {
       const j = await r.json(); toast(r.ok ? j.rows + " rows upload hue" : j.detail);
     };
   },
-  config() {
-    document.querySelectorAll("[data-save]").forEach(b => b.onclick = async () => {
-      const n = b.dataset.save;
-      try { await api("/config/" + n, {method: "PUT", body: JSON.stringify({yaml: $("#y-" + n).value})}); toast(n + " saved"); }
-      catch (e) { toast("Error: " + e.message); }
-    });
-  }
+  settings() { drawSettings(); }
 };
+
+const YAML_TABS = {rules: "Rules (cadence, finance %, status)", templates: "Templates (WhatsApp / SMS / Email)"};
+function fieldHtml(f) {
+  const id = "f-" + f.key, src = `<span class="badge ${f.source === "ui" ? "b-sent" : ""}" title="value kahan se aa rahi hai">${f.source}</span>`;
+  let input;
+  if (f.type === "select") input = `<select id="${id}">${f.options.map(o => `<option ${o === f.value ? "selected" : ""}>${o}</option>`).join("")}</select>`;
+  else if (f.type === "multi") { const cur = (f.value || f.options.join(",")).split(",").map(x => x.trim());
+    input = `<div class="ck">${f.options.map(o => `<label><input type="checkbox" data-multi="${f.key}" value="${o}" ${cur.includes(o) ? "checked" : ""}> ${o}</label>`).join("")}</div>`; }
+  else if (f.secret) input = `<input id="${id}" type="password" autocomplete="new-password" placeholder="${f.is_set ? esc(f.masked) + " (badalne ke liye naya daalo)" : "not set"}">`;
+  else input = `<input id="${id}" type="${f.type === "number" ? "number" : "text"}" value="${esc(f.value)}">`;
+  return `<div class="fld"><label>${esc(f.label)} ${src}</label>${input}${f.help ? `<small class="muted">${esc(f.help)}</small>` : ""}</div>`;
+}
+function collect(g) {
+  const v = {};
+  g.fields.forEach(f => {
+    if (f.type === "multi") v[f.key] = [...document.querySelectorAll(`[data-multi="${f.key}"]:checked`)].map(x => x.value).join(",");
+    else v[f.key] = $("#f-" + f.key).value;
+  });
+  return v;
+}
+async function drawSettings() {
+  $("#warns").innerHTML = SET.warnings.map(w => `<div class="warn">${esc(w)}</div>`).join("") +
+    `<p class="muted">Settings store: <b>${SET.backend}</b></p>`;
+  const tabs = [...SET.groups.map(g => [g.id, g.title]), ...Object.keys(YAML_TABS).map(k => [k, k[0].toUpperCase() + k.slice(1)])];
+  $("#stabs").innerHTML = tabs.map(([id, t]) => `<a data-t="${id}" class="${id === stab ? "on" : ""}">${t}</a>`).join("");
+  document.querySelectorAll("#stabs a").forEach(a => a.onclick = () => { stab = a.dataset.t; drawSettings(); });
+  const g = SET.groups.find(x => x.id === stab), p = $("#spanel");
+  if (g) {
+    p.innerHTML = `<h3>${esc(g.title)}</h3>${g.fields.map(fieldHtml).join("")}
+      <div class="bar"><button class="btn" id="ssave">Save ${esc(g.title)}</button>${g.id === "mis" ? `<button class="btn sec" id="stest">Test MIS connection</button>` : ""}</div><pre id="sout" class="hidden"></pre>`;
+    $("#ssave").onclick = async () => {
+      try { await api("/settings", {method: "PUT", body: JSON.stringify({values: collect(g)})}); toast(g.title + " saved"); SET = await api("/settings"); drawSettings(); }
+      catch (e) { toast("Error: " + e.message); }
+    };
+    if (g.id === "mis") $("#stest").onclick = async () => {
+      $("#sout").classList.remove("hidden"); $("#sout").textContent = "Testing… (pehle Save karo)";
+      try { $("#sout").textContent = JSON.stringify(await api("/settings/test-mis", {method: "POST"}), null, 2); } catch (e) { $("#sout").textContent = e.message; }
+    };
+  } else {
+    const j = await api("/config/" + stab);
+    p.innerHTML = `<h3>${YAML_TABS[stab]}</h3><textarea id="yaml">${esc(j.yaml)}</textarea>
+      <div class="bar" style="margin-top:8px"><button class="btn" id="ysave">Save</button><button class="btn sec" id="yreset">Reset to default</button>
+      <span class="muted">${SET.yaml_overridden.includes(stab + ".yaml") ? "Custom version active" : "Default (repo) version"} · validate hokar save hota hai</span></div>`;
+    $("#ysave").onclick = async () => { try { await api("/config/" + stab, {method: "PUT", body: JSON.stringify({yaml: $("#yaml").value})}); toast(stab + " saved"); SET = await api("/settings"); drawSettings(); } catch (e) { toast("Error: " + e.message); } };
+    $("#yreset").onclick = async () => { if (!confirm("Default version par wapas jaana hai?")) return; await api("/config/" + stab, {method: "DELETE"}); toast("Reset"); SET = await api("/settings"); drawSettings(); };
+  }
+}
 
 async function load() {
   $("#title").textContent = titles[page];

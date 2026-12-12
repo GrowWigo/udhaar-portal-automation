@@ -20,3 +20,7 @@ input,select,textarea{border:1px solid var(--line);border-radius:8px;padding:8px
 .login{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg)}.login .card{width:320px;display:grid;gap:10px}
 .toast{position:fixed;right:20px;bottom:20px;background:#16213a;color:#fff;padding:12px 18px;border-radius:10px}
 pre{background:#0f172a;color:#d6e0ff;padding:12px;border-radius:10px;overflow:auto;max-height:50vh;font-size:12px}
+
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}.tabs a{padding:7px 14px;border-radius:99px;background:#e9edfb;color:var(--pri);cursor:pointer;font-weight:600;font-size:13px}.tabs a.on{background:var(--pri);color:#fff}
+.fld{display:grid;gap:4px;margin-bottom:14px;max-width:640px}.fld>label{font-weight:600;display:flex;gap:8px;align-items:center}.fld input[type=text],.fld input[type=number],.fld input[type=password],.fld select{width:100%}.fld small{font-size:12px}.fld .ck{display:flex;gap:16px;font-weight:400}
+.warn{background:#fff3df;border:1px solid #ffd8a0;color:#8a5200;padding:10px 14px;border-radius:10px;margin-bottom:10px}

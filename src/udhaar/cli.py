@@ -1,7 +1,7 @@
 import argparse
 import sys
 from datetime import date, datetime
-from . import config, source, runner, followup
+from . import config, source, runner, followup, settings
 from .cleaner import clean_rows
 from .sendlog import SendLog, open_sendlog
 
@@ -24,6 +24,7 @@ def main(argv=None):
     d = datetime.strptime(a.date, "%Y-%m-%d").date() if getattr(a, "date", None) else None
     if a.cmd == "followup":
         config.load_env()
+        settings.apply()
         cfg = config.load_rules()
         rows = source.read_rows(config.env("SOURCE", "csv"), config.source_env())
         loans, _ = clean_rows(rows, cfg["columns"])

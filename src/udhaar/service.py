@@ -6,8 +6,8 @@ from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 import yaml
-from . import config, source, followup
-from .cleaner import clean_rows
+from . import config, source, followup, settings
+from .cleaner import clean_rows, map_headers
 from .rules import select_messages
 from .sendlog import SendLog, open_sendlog
 from .status import map_status
@@ -107,11 +107,11 @@ FILES = {"rules": "rules.yaml", "templates": "templates.yaml"}
 
 
 def get_config(name):
-    return (config.ROOT / "config" / FILES[name]).read_text(encoding="utf-8")
+    return config.yaml_text(FILES[name])
 
 
 def save_config(name, text):
-    """YAML validate + consistency check, backup, phir save."""
+    """YAML validate + consistency check, phir settings store me save (host-independent)."""
     data = yaml.safe_load(text)
     if not isinstance(data, dict):
         raise ValueError("YAML dict hona chahiye")
@@ -124,9 +124,20 @@ def save_config(name, text):
         for ch in rules["channels"]:
             if ch not in tpl.get(m["id"], {}):
                 raise ValueError(f"template missing: {m['id']}/{ch}")
-    path = config.ROOT / "config" / FILES[name]
-    shutil.copy(path, path.with_suffix(".yaml.bak"))
-    path.write_text(text, encoding="utf-8")
+    settings.set_yaml(FILES[name], text)
+
+
+def reset_config(name):
+    settings.reset_yaml(FILES[name])
+
+
+def test_mis():
+    rows = _rows()
+    cfg = config.load_rules()
+    hm = map_headers(rows[0].keys(), cfg["columns"]) if rows else {}
+    loans, issues = clean_rows(rows, cfg["columns"])
+    return {"rows": len(rows), "loans_ok": len(loans), "issues": issues[:10],
+            "columns_found": hm, "columns_missing": [c for c in cfg["columns"] if c not in hm and c != "alt_mobile"]}
 
 
 def save_mis(content: bytes):

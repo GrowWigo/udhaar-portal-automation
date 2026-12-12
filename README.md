@@ -42,7 +42,25 @@ Preflight fail (MIS / columns / templates / keys / 8–19 IST window) → run bl
 4. `SOURCE=gsheet` + service account. Send-log ko Sheet/DB me shift karo (Actions me csv persist nahi hota; Docker/server par volume me persist hota hai).
 5. Dashboard internet par expose karna ho to HTTPS reverse proxy ke peeche, strong `ADMIN_TOKEN`.
 
-## Google Sheet setup (MIS + send-log)
+## Settings (dashboard → Settings)
+Saari settings UI se change + save hoti hain (env vars ko override karti hain): **General** (mode, active channels, send window, test allowlist),
+**MIS Source**, **WhatsApp / SMS / Email integration**, **Alerts**, **Rules** aur **Templates** (YAML, validate hokar save, "Reset to default").
+API keys/passwords UI me masked (`••••1234`) dikhte hain; khali chhodo to purani value rehti hai.
+
+Settings kahan save hoti hain (`SETTINGS_BACKEND` env var):
+- `file` (default) → `data/settings.json` (server/Docker + volume par theek).
+- `appscript` → MIS Sheet ke `settings` tab me (Vercel / GitHub Actions jaise ephemeral hosts ke liye zaroori).
+`MODE=live` save karne ke liye server par `ADMIN_TOKEN` env var hona chahiye.
+
+## MIS via Google Apps Script (recommended)
+1. MIS Sheet me Extensions → Apps Script → `apps_script/Code.gs` paste karo.
+2. Project Settings → Script Properties → `API_TOKEN` = lamba random secret.
+3. Deploy → Web app → Execute as **Me**, access **Anyone** → URL (`…/exec`) copy karo.
+4. Tool → Settings → MIS Source: source = `appscript`, URL + token + MIS tab name → Save → **Test MIS connection**.
+5. Send-log storage bhi `appscript` karo (Sheet ke `send_log` tab me; duplicate guard har host par chalta hai).
+⚠ `settings` tab me API keys hoti hain: Sheet sirf trusted logon ke saath share karo. Bootstrap env vars (`SETTINGS_BACKEND`, `APPSCRIPT_URL`, `APPSCRIPT_TOKEN`, `ADMIN_TOKEN`) host par set hote hain.
+
+## Alternative: Google service account (gspread)
 1. Google Cloud me **service account** banao, Sheets API enable karo, JSON key download karo.
 2. MIS wali Sheet ko service account ke email ke saath **Editor** share karo (send-log tab usi Sheet me ban jaata hai).
 3. Env/Secrets: `SOURCE=gsheet`, `GSHEET_ID=<sheet id>`, `GSHEET_TAB=<MIS tab>`, `SEND_LOG_BACKEND=gsheet`,

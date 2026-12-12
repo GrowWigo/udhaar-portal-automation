@@ -6,3 +6,4 @@ output/
 data/send_log.csv
 *.json.key
 service_account.json
+data/settings.json
